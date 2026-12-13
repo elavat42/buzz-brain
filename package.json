@@ -1,0 +1,11 @@
+{
+  "name": "buzz-brain",
+  "version": "1.0.0",
+  "description": "Compiled query & glyph library plugin for Buzz agents",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 scripts/build.py",
+    "test": "python3 scripts/build.py"
+  }
+}

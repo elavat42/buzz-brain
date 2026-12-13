@@ -1,0 +1,59 @@
+{
+ "id": "SUPPORT",
+ "title": "Customer support answers (example)",
+ "tz": "UTC",
+ "tz_label": "UTC",
+ "reports": {},
+ "terms": [],
+ "terms_note": "",
+ "blocks": {
+  "📌": {
+   "name": "house_rules",
+   "summary": "How to answer a customer: tone, what never to promise",
+   "kind": "text",
+   "versions": [
+    {
+     "v": 1,
+     "since": "2026-11-20",
+     "text": "Answer in plain, friendly words and keep it short.\nNever promise a refund, a date or a price that is not written in a block of this dictionary.\nIf the customer's question is not covered here, say you will pass it to a person and stop. Do not guess."
+    }
+   ]
+  },
+  "💳": {
+   "name": "refund_policy",
+   "summary": "The refund policy, word for word",
+   "kind": "text",
+   "versions": [
+    {
+     "v": 1,
+     "since": "2026-11-20",
+     "text": "Refunds: within 30 days of purchase, to the original payment method, for unused items.\nAfter 30 days we offer store credit only.\nDigital goods are refundable only if they were never downloaded."
+    }
+   ]
+  },
+  "📦": {
+   "name": "shipping_times",
+   "summary": "Shipping times and what to say about a late parcel",
+   "kind": "text",
+   "versions": [
+    {
+     "v": 1,
+     "since": "2026-11-20",
+     "text": "Standard shipping: 3 to 5 working days. Express: next working day if ordered before 14:00.\nA parcel counts as late after 7 working days. Then: apologise, give the tracking link, and open a trace with the carrier."
+    }
+   ]
+  },
+  "🕘": {
+   "name": "opening_hours",
+   "summary": "When support is staffed",
+   "kind": "text",
+   "versions": [
+    {
+     "v": 1,
+     "since": "2026-11-20",
+     "text": "Support is staffed Monday to Friday, 09:00 to 17:00. Outside those hours say when the next shift starts."
+    }
+   ]
+  }
+ }
+}
