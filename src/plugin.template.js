@@ -521,9 +521,14 @@ async function expand(client, glyphs, who, context) {
   let text = `🧩 📚${dict.id} ${pinned} — expanded ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} ${zoneName}\n` + parts.join("\n\n");
   if (text.length > MAX_TOTAL) text = text.slice(0, MAX_TOTAL) + `\n… [cut at ${MAX_TOTAL} characters: ask for fewer blocks in one string]`;
   const request = canonical(dict, calls);
-  const id = newReceipt({ at: Date.now(), by: who.key, name: who.name, request, text, channel: String((context && context.channel) || ""),
-    root: String((context && context.root) || ""), pubkey: String((client && client.pubkey) || "") });
+  const ch = String((context && context.channel) || "").replace(/[\r\n"\\]/g, "").trim();
+  const root = String((context && context.root) || "").replace(/[\r\n"\\]/g, "").trim();
+  const id = newReceipt({ at: Date.now(), by: who.key, name: who.name, request, text, channel: ch,
+    root, pubkey: String((client && client.pubkey) || "") });
   if (watchReply) { try { watchReply(id); } catch {} }
+  const sendHint = ch
+    ? `Post via send(channel="${ch}"${root ? `, thread="${root}"` : ""}, final: true). If send says "not posted", retry.`
+    : "";
   return text + "\n\n" + [
     `— receipt 🧾${id} —`,
     `If an AGENT sent you this glyph string, reply to it in ONE message:`,
@@ -532,6 +537,7 @@ async function expand(client, glyphs, who, context) {
     `  status is one of: ${STATUS_LINE}`,
     `  The agent does NOT load these blocks: your message is all it gets. Copy each line you rely on WHOLE, exactly as it is written, with every tag and symbol on it; never shorten a line or drop its tags. Leave out the lines it did not ask about, and do not describe your method.`,
     `If a PERSON asked, answer in plain words with channel and time for each fact.`,
+    ...(sendHint ? [sendHint] : []),
   ].join("\n");
 }
 
@@ -805,14 +811,31 @@ export function apply(ctx) {
     const since = Math.floor(rec.at / 1000) - 2;
     const mark = new RegExp("\u{1F9FE}\\s*" + rid, "u");
     const inThread = (e) => !rec.root || e.id === rec.root || (Array.isArray(e.tags) && e.tags.some((t) => Array.isArray(t) && t[0] === "e" && t[1] === rec.root));
-    let entry = null, reply = null, lead = null;
+    let entry = null, reply = null, lead = null, workerReminded = false;
     const end = () => { watching -= 1; notify(); };
     const step = async () => {
       try {
         if (!reply) {
           const ev = await ownerRead(rec.channel, { kinds: [9], authors: [rec.pubkey], "#h": [rec.channel], since, limit: 50 });
-          reply = ev.filter(inThread).find((e) => e && typeof e.content === "string" && mark.test(e.content) && e.delivery !== "failed") || null;
-          if (!reply) { if (Date.now() - started < WATCH_MS) later(step, WATCH_POLL_MS); else end(); return; }
+          const mine = ev.filter(inThread).filter((e) => e && typeof e.content === "string" && e.delivery !== "failed");
+          reply = mine.find((e) => mark.test(e.content)) || null;
+          if (!reply) {
+            if (!mine.length && !workerReminded && rec.by && Date.now() - started >= NUDGE_MS && !isAgentWorking(rec.by, rec.channel, rec.root)) {
+              workerReminded = true;
+              rec.workerReminded = true;
+              wdCounts.reminded += 1;
+              pushWdLog({ id: "w:" + rid, at: Date.now(), channelName: rec.channel.slice(0, 8), leadName: rec.name, kind: "expand", outcome: "reminded" });
+              wake(rec.by, {
+                channel: rec.channel,
+                ...(rec.root ? { root: rec.root } : { topLevel: true }),
+                text: `Brain reminder: you expanded ${rec.request} (receipt \u{1F9FE}${rid}) ${Math.round((Date.now() - started) / 1000)} seconds ago and have posted nothing since. ` +
+                  `Plain text is never published in Buzz. Call send(channel="${rec.channel}"${rec.root ? `, thread="${rec.root}"` : ""}, final: true) now with your answer. Do not expand again.`,
+              });
+              notify();
+            }
+            if (Date.now() - started < WATCH_MS) later(step, WATCH_POLL_MS); else end();
+            return;
+          }
           const tagged = (Array.isArray(reply.tags) ? reply.tags : []).filter((t) => Array.isArray(t) && t[0] === "p").map((t) => t[1]);
           lead = localAgents().find((a) => a.pubkey !== rec.pubkey && tagged.includes(a.pubkey)) || null;
           if (!lead) { end(); return; }                      // the reply was not addressed to an agent of this app: nobody to remind

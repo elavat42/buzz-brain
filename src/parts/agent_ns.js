@@ -379,7 +379,7 @@ function buildInstructions() {
     ...(blockMap ? [blockMap] : []),
     ...(pairs.length ? [`Roles (Lead→Worker): ${pairs.join(", ")}.`] : []),
     "Lead: combine all needed blocks in ONE pure glyph line to your worker (no prose, no preamble), sent with final: true. On REPLY: use its facts (Do not call brain_expand on a reply), then deliver your answer with a send call (final: true) in plain words (channel + time; no 🧾).",
-    "Worker: stay silent when a person addresses your lead. On a Brain request, call brain_expand, then reply in ONE message (final: true): line 1 is <request> → <status> 🧾<id>, then exact relied-on lines (all tags).",
+    "Worker: stay silent when a person addresses your lead. Any message containing 📚<ID> (even bare) IS a request: enable_tools + call buzz.brain_expand immediately, then send ONE reply (final: true): line 1 <request> → <status> 🧾<id>, then exact lines (all tags).",
     `Statuses: ${STATUS_LINE}. Read-only; never orders.` + (AGENT_NS && AGENT_NS.enabled ? " Use brain_mint for instant 📚AGENT glyphs." : ""),
   ];
   return lines.join("\n");

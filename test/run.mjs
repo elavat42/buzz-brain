@@ -1,4 +1,4 @@
-// Standalone open-source test suite for Brain v1.0.0 (zero external dependencies; Node 18+).
+// Standalone open-source test suite for Brain v1.0.3 (zero external dependencies; Node 18+).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,6 +102,22 @@ const client = {
   query: async (filters) => queryPosts(filters),
 };
 
+const wakes = [];
+const agentWork = new Set();
+const pendingTimers = [];
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+let timerSeq = 1;
+globalThis.setTimeout = (fn, ms) => {
+  const id = timerSeq++;
+  pendingTimers.push({ id, fn, ms });
+  return id;
+};
+globalThis.clearTimeout = (id) => {
+  const i = pendingTimers.findIndex((t) => t.id === id);
+  if (i >= 0) pendingTimers.splice(i, 1);
+};
+
 globalThis.__BRAIN_TEST__ = {};
 const mod = await import("./build/plugin.js");
 let tools = {}, pages = [], notes = [], api = null;
@@ -126,8 +142,18 @@ function mount() {
     agents: {
       addTool: (t) => { tools[t.name] = t; },
       addInstructions: (n) => notes.push(n),
-      wake: () => {},
-      snapshot: () => ({ agents: [{ key: "agent-lead-1", name: "LeadBot", pubkey: "b".repeat(64) }, { key: "agent-work-1", name: "WorkBot", pubkey: "c".repeat(64) }], running: [] }),
+      wake: (key, opts) => { wakes.push({ key, opts }); },
+      types: () => [{
+        key: "mock",
+        sessions: { list: (k) => (agentWork.has(k) ? [{ channelId: CH_SYS, status: "Working" }] : []) },
+      }],
+      snapshot: () => ({
+        agents: [
+          { key: "agent-lead-1", name: "LeadBot", pubkey: "b".repeat(64), type: "mock" },
+          { key: "agent-work-1", name: "WorkBot", pubkey: "c".repeat(64), type: "mock" },
+        ],
+        running: [],
+      }),
     },
     effect: (fn) => { fn(); },
     relay: {
@@ -272,13 +298,62 @@ mount();
 const pulled = await api.sync.pull(CH_SYNC, {});
 ok("sync pull restores saved library onto clean device", pulled.status === "pulled" && !!api.lib().dicts.OPS && !!api.lib().dicts.OPS.blocks["🩺"]);
 
-// 6. Team roles + dynamic compact block map + 1-line prompts
+// 6. Team roles + dynamic compact block map + 1-line prompts + v1.0.3 bare-glyph standing rule
 api.roles.save({ "agent-lead-1": { name: "LeadBot", role: "lead", pairKey: "agent-work-1", pairName: "WorkBot" } });
 const instr = api.roles.buildInstructions();
 ok("dynamic instructions include separated emoji(name) map and Lead->Worker roster", instr.includes("Blocks (use emoji OR name):") && instr.includes("🩺(health)") && instr.includes("@LeadBot→@WorkBot") && !instr.includes("LTS"), instr);
+ok("v1.0.3 standing rule covers bare 📚<ID> requests with enable_tools + buzz.brain_expand", instr.includes("Any message containing 📚<ID> (even bare) IS a request") && instr.includes("buzz.brain_expand"), instr);
 const lp = api.roles.oneLinePromptFor("lead", "LeadBot", "WorkBot", "OPS", "UTC");
 const wp = api.roles.oneLinePromptFor("worker", "WorkBot", "LeadBot", "OPS", "UTC");
 ok("1-line prompts generated without newlines", !lp.includes("\n") && lp.includes("@WorkBot") && !wp.includes("\n") && wp.includes("@LeadBot"));
+
+// 6b. v1.0.1 explicit channel/thread send hint in brain_expand footer
+{
+  const rCh = await tools.brain_expand.call(client, { channel: CH_SYS }, { glyphs: "📚OPS · triage" });
+  ok("v1.0.1 send hint includes exact channel id when context.channel is present", rCh.includes(`channel="${CH_SYS}"`) && !rCh.includes('thread="'), rCh.slice(-260));
+  const rTh = await tools.brain_expand.call(client, { channel: CH_SYS, root: "root-evt-999" }, { glyphs: "📚OPS · triage" });
+  ok("v1.0.1 send hint includes channel and thread when context.root is present", rTh.includes(`channel="${CH_SYS}"`) && rTh.includes('thread="root-evt-999"'), rTh.slice(-260));
+  const rNo = await tools.brain_expand.call(client, {}, { glyphs: "📚OPS · triage" });
+  ok("v1.0.1 send hint omitted cleanly without context.channel", !rNo.includes("Post via send("), rNo.slice(-260));
+}
+
+// 6c. v1.0.2 automatic post-brain_expand delivery safety net (defers while Working, wakes once if silent)
+{
+  let fakeNow = NOW;
+  Date.now = () => fakeNow;
+  const ROOT2 = "e".repeat(64);
+  const firePending = async () => { const list = pendingTimers.splice(0); for (const t of list) await t.fn(); };
+  try {
+    pendingTimers.length = 0; wakes.length = 0; agentWork.clear();
+    await tools.brain_expand.call(client, { channel: CH_SYS, root: ROOT2 }, { glyphs: "📚OPS · triage" });
+    fakeNow += 26000;
+    agentWork.add(client.key);
+    await firePending();
+    ok("v1.0.2 expand watch defers while agent is still Working", wakes.length === 0 && pendingTimers.length === 1);
+    agentWork.delete(client.key);
+    fakeNow += 4000;
+    await firePending();
+    ok("v1.0.2 expand watch wakes silent agent once with exact channel + thread",
+      wakes.length === 1 && wakes[0].key === client.key && wakes[0].opts.channel === CH_SYS && wakes[0].opts.root === ROOT2
+      && wakes[0].opts.text.includes(`channel="${CH_SYS}"`) && wakes[0].opts.text.includes(`thread="${ROOT2}"`), JSON.stringify(wakes));
+    fakeNow += 4000;
+    await firePending();
+    ok("v1.0.2 expand watch wakes at most once per expansion", wakes.length === 1);
+
+    // Agent that posted a plain-words answer (no receipt) is NOT woken
+    pendingTimers.length = 0; wakes.length = 0;
+    await tools.brain_expand.call(client, { channel: CH_SYS }, { glyphs: "📚OPS · triage" });
+    posts.push({ id: "e99".padEnd(64, "0"), kind: 9, pubkey: client.pubkey, created_at: Math.floor(fakeNow / 1000), tags: [["h", CH_SYS]], content: "All services healthy in #ops-system." });
+    fakeNow += 30000;
+    await firePending();
+    ok("v1.0.2 expand watch leaves agent alone after plain-words answer", wakes.length === 0);
+  } finally {
+    Date.now = () => NOW;
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+    pendingTimers.length = 0; wakes.length = 0; agentWork.clear();
+  }
+}
 
 // 7. Shipping build integrity
 const shipped = readFileSync(join(here, "..", "dist", "brain", "plugin.js"), "utf8");

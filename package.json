@@ -1,6 +1,6 @@
 {
   "name": "buzz-brain",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "Compiled query & glyph library plugin for Buzz agents",
   "type": "module",
   "license": "MIT",
