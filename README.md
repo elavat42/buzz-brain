@@ -31,7 +31,7 @@ In live 1-line-prompt testing on Haiku (`v0.9.2+`), a 2-agent, 6-channel sweep c
 - **Dual Emoji & Slug Grammar:** Address blocks by emoji or lowercase slug (`📚OPS · 🩺 🛑` or `📚OPS · triage guardrails`), with smart date shorthands (`YYYY-MM-DD`, `MM-DD`, `today`, `yesterday`) and ticker/word filters (`:SYM`).
 - **Deterministic Read-Only Channel ETL:** Define reports (channel + header matcher + optional author pubkey) and four composable steps (`find`, `section`, `keep`, `show`) — no raw regexes, bounded wildcards (`<n>`, `<word>`, `<any>`), and read budgets.
 - **On-Demand Auto-Glossary:** Automatically decodes *only* the emoji/status tags that actually appear in a lookup's returned lines instead of stuffing a 4 KB legend into every system prompt.
-- **1-Line Agent Prompts + Team Roles:** Brain injects the compact cross-agent comms protocol and live block map via `addInstructions`, plus a **Lead Delivery Watchdog** to rescue silent turns.
+- **1-Line Agent Prompts + Delivery Safety Nets:** Brain injects the compact cross-agent comms protocol, bare `📚<ID>` worker rule, and live block map via `addInstructions`, adds exact channel/thread `send(...)` hints to `brain_expand` receipts, runs a default-ON **post-`brain_expand` delivery safety net** (defers while Working, nudges silent agents once), and includes an optional **Lead Delivery Watchdog**.
 - **Agent-Drafted, Human-Approved Dictionaries (`brain_study` + `brain_propose`):** Agents scan channels they belong to and submit schema-checked drafts to the **Proposals** inbox. Humans run live previews and approve in one click.
 - **Autonomous Sandboxed Minting (`brain_mint` → `📚AGENT`):** Optional owner toggle lets trusted agents mint instant shared glyphs/slugs (auto-picking an unused emoji if omitted) inside a sandboxed, always data-framed `📚AGENT` namespace, with 1-click **Promote** into permanent dictionaries.
 - **Opt-In Cross-Device Sync (NIP-AR `kind: 45010`):** Persist your approved library as an owner-signed artifact in a private Buzz channel you choose — zero external database, non-destructive conflict handling.
@@ -51,7 +51,7 @@ In live 1-line-prompt testing on Haiku (`v0.9.2+`), a 2-agent, 6-channel sweep c
 ## Quick Start
 
 ### Option 1 — Install the pre-built release zip
-1. Download `brain-1.0.0-generic.zip` from [Releases](../../releases) and unzip it.
+1. Download `brain-1.0.3-generic.zip` from [Releases](../../releases) and unzip it.
 2. In Buzz: **Settings → Plugins → Add → Browse**, select the unzipped folder, and enable **Brain**.
 3. Follow [INSTALL.md](./INSTALL.md) (1-click starter pack or lead-agent onboarding, then 1-line prompts).
 
@@ -62,7 +62,7 @@ Requires Python 3.9+ and Node.js 18+ (zero third-party packages):
 python3 scripts/build.py
 ```
 
-This assembles `dist/brain/` (`manifest.json` + `plugin.js`), runs the full Node test suite (`test/run.mjs`), scans for secrets/invisible characters, and outputs `dist/brain-1.0.0-generic.zip`.
+This assembles `dist/brain/` (`manifest.json` + `plugin.js`), runs the full Node test suite (`test/run.mjs`), scans for secrets/invisible characters, and outputs `dist/brain-1.0.3-generic.zip`.
 
 ---
 

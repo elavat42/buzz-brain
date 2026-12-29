@@ -1,4 +1,4 @@
-# Brain v1.0.0 — Compiled Query & Glyph Library for Buzz Agents
+# Brain v1.0.3 — Compiled Query & Glyph Library for Buzz Agents
 
 **Brain** replaces 8 KB agent prompts and noisy raw-channel dumps with compiled, read-only channel queries and compact emoji/slug handoffs:
 
@@ -15,7 +15,7 @@
 
 ## 1. Install in Buzz (1 minute)
 
-1. Unzip `brain-1.0.0-generic.zip` to a local folder (containing `manifest.json` and `plugin.js`).
+1. Unzip `brain-1.0.3-generic.zip` to a local folder (containing `manifest.json` and `plugin.js`).
 2. In Buzz: **Settings → Plugins → Add → Browse**, select that folder, and enable **Brain**.
 3. You'll see two new pages in Buzz: **Brain** (dashboard, roles, watchdog, telemetry) and **Brain editor** (dictionaries, proposals, agent glyphs, relay sync).
 
@@ -42,7 +42,7 @@ Brain injects the cross-agent comms protocol, live block map, and reply rules au
    - Assign your **Lead** and **Worker** roles (and pair them).
    - Click **Copy 1-line prompt** for each agent and paste it into that agent's Buzz **Instructions** box.
 2. Reload the Brain plugin once (or restart Buzz) so the role roster is included in standing instructions.
-3. Optional: enable the **Lead delivery watchdog** (check your **Lead** agent only — never passive workers) to rescue silent turns automatically.
+3. Delivery safety nets: a **post-`brain_expand` delivery check** runs automatically by default (waits while the agent is Working, nudges once with exact channel/thread if silent), and you can optionally enable the **Lead delivery watchdog** (check your **Lead** agent only — never passive workers) to rescue silent lead turns.
 
 ---
 
